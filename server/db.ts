@@ -383,33 +383,9 @@ function seedInitialData(): void {
   const twoDaysAgo = addDaysIso(today, -2);
   const tomorrow = addDaysIso(today, 1);
 
-  // 1. Ensure primary Admin accounts exist (no hardcoded passwords in source)
+  // 1. Ensure primary local Admin account exists (no email required, no hardcoded passwords in source)
   const envAdminPass = process.env.ADMIN_INITIAL_PASSWORD?.trim();
   const allAreasJson = JSON.stringify(['Cigarette', 'Filter', 'Primary', 'IPM'] as OperationalArea[]);
-
-  const existingDwil = db
-    .prepare('SELECT id, password_hash FROM users WHERE email = ?')
-    .get('dwilpras@gmail.com') as { id: number; password_hash: string | null } | undefined;
-
-  if (!existingDwil) {
-    db.prepare(`
-      INSERT INTO users (username, email, full_name, password_hash, role, areas_json, is_active, preferred_lang, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, 1, 'id', ?)
-    `).run(
-      'dwilpras',
-      'dwilpras@gmail.com',
-      'Dwi Prasetyo (Admin)',
-      envAdminPass ? hashPassword(envAdminPass) : null,
-      'Admin' as UserRole,
-      allAreasJson,
-      now
-    );
-  } else if (envAdminPass) {
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(
-      hashPassword(envAdminPass),
-      existingDwil.id
-    );
-  }
 
   const existingGenericAdmin = db
     .prepare('SELECT id, password_hash FROM users WHERE username = ?')
@@ -427,7 +403,7 @@ function seedInitialData(): void {
       allAreasJson,
       now
     );
-  } else if (envAdminPass) {
+  } else if (envAdminPass && !existingGenericAdmin.password_hash) {
     db.prepare('UPDATE users SET password_hash = ?, is_active = 1, role = ? WHERE id = ?').run(
       hashPassword(envAdminPass),
       'Admin' as UserRole,

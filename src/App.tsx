@@ -58,7 +58,7 @@ export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [bootLoading, setBootLoading] = useState(true);
   const [needsAdminBootstrap, setNeedsAdminBootstrap] = useState(false);
-  const [firstAdminEmail, setFirstAdminEmail] = useState('dwilpras@gmail.com');
+  const [firstAdminEmail, setFirstAdminEmail] = useState('');
   const [activeTab, setActiveTab] = useState<ActiveModule>('daily-meeting');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [chatUnread, setChatUnread] = useState(0);
