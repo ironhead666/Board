@@ -1,0 +1,6 @@
+{
+  "name": "TSPM-2 Operations Hub",
+  "description": "Manufacturing Daily Meeting KPI dashboard, Action Tracker, Production Plan & Shipment management, IPM monitoring, and Excel Importer with role-based access control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
