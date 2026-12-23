@@ -856,11 +856,7 @@ export function registerAppRoutes(app: Express): void {
       rejectTargetPct,
     } = req.body as Partial<DailyKpiRecord>;
 
-    if (!date || !shift || !area || !machineCode || !machineName) {
-      res.status(400).json({ error: 'Tanggal, shift, area, kode mesin, dan nama mesin wajib diisi' });
-      return;
-    }
-    if (!['Cigarette', 'Filter', 'Primary'].includes(area)) {
+    if (!area || !['Cigarette', 'Filter', 'Primary'].includes(area)) {
       res.status(400).json({ error: 'Area KPI tidak valid' });
       return;
     }
@@ -868,6 +864,22 @@ export function registerAppRoutes(app: Express): void {
       res.status(403).json({ error: `Anda hanya memiliki akses input untuk area: ${user.areas.join(', ') || 'None'}` });
       return;
     }
+    if (!date || !shift || !machineCode || !machineName) {
+      res.status(400).json({ error: 'Tanggal, shift, area, kode mesin, dan nama mesin wajib diisi' });
+      return;
+    }
+    if (!['Shift 1', 'Shift 2', 'Shift 3'].includes(shift)) {
+      res.status(400).json({ error: 'Shift harus Shift 1, Shift 2, atau Shift 3' });
+      return;
+    }
+
+    const safePlan = Math.max(0, Number(planQty) || 0);
+    const safeActual = Math.max(0, Number(actualQty) || 0);
+    const safeEffMin = Math.max(0, Number(effectiveTimeMin) || 0);
+    const safeSchedMin = Math.max(1, Number(scheduledTimeMin) || 480);
+    const safeScan = Math.max(0, Number(scanRatePct) || 0);
+    const safeReject = Math.max(0, Number(rejectRatePct) || 0);
+    const safeRejectTarget = Math.max(0, Number(rejectTargetPct) || 1.2);
 
     const now = new Date().toISOString();
     db.prepare(
@@ -893,13 +905,13 @@ export function registerAppRoutes(app: Express): void {
       area,
       machineCode.trim().toUpperCase(),
       machineName.trim(),
-      Number(planQty) || 0,
-      Number(actualQty) || 0,
-      Number(effectiveTimeMin) || 0,
-      Number(scheduledTimeMin) || 480,
-      Number(scanRatePct) || 0,
-      Number(rejectRatePct) || 0,
-      Number(rejectTargetPct) || 1.2,
+      safePlan,
+      safeActual,
+      safeEffMin,
+      safeSchedMin,
+      safeScan,
+      safeReject,
+      safeRejectTarget,
       user.username,
       now
     );
@@ -933,6 +945,11 @@ export function registerAppRoutes(app: Express): void {
       notes,
     } = req.body as Partial<IpmRecord>;
 
+    if (user.role === 'User PIC' && !user.areas.includes('IPM')) {
+      res.status(403).json({ error: 'Anda bukan PIC area IPM' });
+      return;
+    }
+
     if (!date || !zoneCode || !zoneName || !trapType) {
       res.status(400).json({ error: 'Tanggal, kode zona, nama zona, dan tipe perangkap wajib diisi' });
       return;
@@ -941,17 +958,11 @@ export function registerAppRoutes(app: Express): void {
     const today = getTodayIso();
     const isPastDay = date < today;
 
-    if (user.role === 'User PIC') {
-      if (!user.areas.includes('IPM')) {
-        res.status(403).json({ error: 'Anda bukan PIC area IPM' });
-        return;
-      }
-      if (isPastDay) {
-        res.status(403).json({
-          error: 'PIC hanya dapat mengisi/mengedit IPM hari berjalan. Edit IPM hari lewat hanya dapat dilakukan Manager.',
-        });
-        return;
-      }
+    if (user.role === 'User PIC' && isPastDay) {
+      res.status(403).json({
+        error: 'PIC hanya dapat mengisi/mengedit IPM hari berjalan. Edit IPM hari lewat hanya dapat dilakukan Manager.',
+      });
+      return;
     }
 
     const countNum = Math.max(0, Math.round(Number(beetleCount) || 0));
@@ -1027,6 +1038,10 @@ export function registerAppRoutes(app: Express): void {
       res.status(400).json({ error: 'Judul, area, dan due date wajib diisi' });
       return;
     }
+    if (!['Cigarette', 'Filter', 'Primary', 'IPM'].includes(area)) {
+      res.status(400).json({ error: 'Area tidak valid. Pilih Cigarette, Filter, Primary, atau IPM.' });
+      return;
+    }
 
     if (user.role === 'User PIC' && !hasAreaAccess(user, area)) {
       res.status(403).json({ error: `PIC hanya dapat membuat aksi untuk area miliknya (${user.areas.join(', ')})` });
@@ -1087,13 +1102,22 @@ export function registerAppRoutes(app: Express): void {
       description?: string;
     };
 
+    if (existing.status === 'Verified Closed') {
+      res.status(409).json({ error: 'Aksi yang sudah Verified Closed tidak dapat diubah atau dibuka kembali' });
+      return;
+    }
+
     if (status === 'Verified Closed') {
       res.status(403).json({ error: 'Penutupan aksi harus diverifikasi oleh Manager melalui endpoint verifikasi' });
       return;
     }
 
     const allowedPicStatuses = ['Open', 'In Progress', 'Pending Verification'];
-    const nextStatus = status && allowedPicStatuses.includes(status) ? status : (existing.status as string);
+    if (status !== undefined && !allowedPicStatuses.includes(status)) {
+      res.status(400).json({ error: 'Status aksi tidak valid' });
+      return;
+    }
+    const nextStatus = status ?? (existing.status as string);
     const now = new Date().toISOString();
 
     db.prepare(
@@ -1385,6 +1409,11 @@ export function registerAppRoutes(app: Express): void {
     const area = dq.area as OperationalArea;
     if (user.role === 'User PIC' && !hasAreaAccess(user, area)) {
       res.status(403).json({ error: `PIC hanya dapat menindaklanjuti temuan area miliknya (${user.areas.join(', ')})` });
+      return;
+    }
+
+    if (dq.status !== 'Open') {
+      res.status(409).json({ error: 'Temuan kualitas data ini sudah memiliki aksi tindak lanjut atau sudah selesai' });
       return;
     }
 

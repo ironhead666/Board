@@ -76,6 +76,7 @@ export const AnalyticsDashboardView: React.FC<AnalyticsDashboardViewProps> = ({
   const [data, setData] = useState<AnalyticsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const area = externalArea ?? localArea;
   const shift = externalShift ?? localShift;
@@ -89,13 +90,16 @@ export const AnalyticsDashboardView: React.FC<AnalyticsDashboardViewProps> = ({
     async (silent = false) => {
       if (!silent) setLoading(true);
       setRefreshing(true);
+      setError(null);
       try {
         const res = await apiFetch<AnalyticsPayload>(
           `/api/dashboard/analytics?area=${encodeURIComponent(area)}&shift=${encodeURIComponent(shift)}`
         );
         setData(res);
       } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to load analytics';
         console.error('Failed to load analytics:', err);
+        setError(msg);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -199,7 +203,32 @@ export const AnalyticsDashboardView: React.FC<AnalyticsDashboardViewProps> = ({
     );
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <div
+        className={`flex flex-col items-center justify-center gap-3 py-16 px-4 text-center ${
+          tvMode ? 'text-slate-300 flex-1' : 'text-slate-700 dark:text-slate-300'
+        }`}
+      >
+        <div className="text-sm font-medium">
+          {error ||
+            pickLang(
+              lang,
+              'Gagal memuat data analisa.',
+              'Failed to load analytics data.',
+              '분석 데이터를 불러오지 못했습니다.'
+            )}
+        </div>
+        <button
+          type="button"
+          onClick={() => fetchAnalytics(false)}
+          className="px-4 py-2 text-xs font-medium rounded-lg bg-[#0099d8] hover:bg-[#0082b8] text-white transition-colors"
+        >
+          {pickLang(lang, 'Coba Lagi', 'Retry', '다시 시도')}
+        </button>
+      </div>
+    );
+  }
 
   const ov = data.overview;
   const attStatus =

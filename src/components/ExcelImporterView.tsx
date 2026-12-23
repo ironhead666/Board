@@ -131,7 +131,14 @@ export const ExcelImporterView: React.FC<ExcelImporterViewProps> = ({ lang }) =>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => downloadAuthorizedFile(`/api/imports/template/${importType}`, `TSPM2_${importType}_Template.xlsx`)}
+            onClick={async () => {
+              setError(null);
+              try {
+                await downloadAuthorizedFile(`/api/imports/template/${importType}`, `TSPM2_${importType}_Template.xlsx`);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Gagal mengunduh template');
+              }
+            }}
             className="px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg inline-flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" />
