@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import type { OperationalArea, ShiftCode, UserRole } from '../src/types.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = path.resolve(process.env.DATA_DIR?.trim() || path.join(process.cwd(), 'data'));
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
@@ -13,6 +13,12 @@ const DB_PATH = path.join(DATA_DIR, 'tspm2.db');
 export const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
+
+export function closeDatabase(): void {
+  if (db.open) {
+    db.close();
+  }
+}
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
